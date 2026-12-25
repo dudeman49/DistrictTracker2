@@ -18,9 +18,10 @@ use windows_sys::Win32::System::Threading::{
     CreateMutexW, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
     QueryFullProcessImageNameW, WaitForSingleObject,
 };
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     FindWindowW, GetWindowThreadProcessId, IsIconic, PostMessageW, SW_RESTORE, SW_SHOW,
-    SetForegroundWindow, ShowWindow, WM_CLOSE,
+    SW_SHOWNORMAL, SetForegroundWindow, ShowWindow, WM_CLOSE,
 };
 use winreg::RegKey;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
@@ -250,6 +251,23 @@ fn replace_other_version(window: HWND) -> bool {
         PostMessageW(window, WM_CLOSE, 0, 0);
         WaitForSingleObject(process.as_raw_handle(), CLOSE_TIMEOUT_MS) == WAIT_OBJECT_0
     }
+}
+
+/// Opens a web page in the user's browser. Returns whether that worked.
+pub fn open_page(url: &str) -> bool {
+    let (open, url) = (wide("open"), wide(url));
+    // SAFETY: both strings outlive the call; the other pointers may be null.
+    let result = unsafe {
+        ShellExecuteW(
+            ptr::null_mut(),
+            open.as_ptr(),
+            url.as_ptr(),
+            ptr::null(),
+            ptr::null(),
+            SW_SHOWNORMAL,
+        )
+    };
+    result as usize > 32
 }
 
 /// Brings a window to the front, also if it's hidden or minimized.

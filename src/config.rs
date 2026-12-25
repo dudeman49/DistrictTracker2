@@ -290,6 +290,7 @@ impl Default for GameConfig {
 pub struct Config {
     pub always_on_top: bool,
     pub start_with_windows: bool,
+    pub check_for_updates: bool,
     /// Whether minimizing hides the window, leaving an icon by the clock.
     pub minimize_to_tray: bool,
     /// Whether the close button does that too, instead of closing the app.
@@ -313,6 +314,7 @@ impl Default for Config {
         Self {
             always_on_top: false,
             start_with_windows: false,
+            check_for_updates: true,
             minimize_to_tray: true,
             close_to_tray: false,
             hide_when_paused: true,
@@ -632,7 +634,7 @@ mod tests {
         assert_eq!(config.output_mode, OutputMode::Individual);
         assert_eq!(config.output_folder, OutputFolder::Tracker);
         assert_eq!(Config::default().output_mode, OutputMode::Unified);
-        assert!(config.minimize_to_tray && config.hide_when_paused);
+        assert!(config.minimize_to_tray && config.hide_when_paused && config.check_for_updates);
     }
 
     #[test]

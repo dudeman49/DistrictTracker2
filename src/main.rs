@@ -10,6 +10,8 @@ mod names;
 mod system;
 mod tracker;
 mod tray;
+mod updates;
+mod web;
 
 use eframe::egui;
 

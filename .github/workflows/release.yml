@@ -1,0 +1,30 @@
+# Pushing a tag like v1.2.3 builds the app and publishes it on the Releases page.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" <(tr -d '\r' < Cargo.toml)
+      - run: rustup update stable --no-self-update && rustup default stable
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" target/release/district-tracker.exe
+          --verify-tag --title "District Tracker ${GITHUB_REF_NAME#v}"
+          --notes-file .github/release-notes.md

@@ -22,16 +22,18 @@ Works on Windows with **Toontown Rewritten** and **The Legend of Pirates Online
 - Can hide in an icon by the clock and start with Windows
 - Light: close to no CPU while idle, and roughly 70-120 MB of memory
 
-## Build
+## Download
 
-Install [Rust](https://rustup.rs), then run this in the project folder:
+Get `district-tracker.exe` from the
+[latest release](https://github.com/dudeman49/DistrictTracker2/releases/latest).
+It is a single file and needs nothing else installed.
 
-```powershell
-cargo build --release
-```
+Windows may say "Windows protected your PC", because the file isn't signed. To open
+it anyway, click **More info**, then **Run anyway**.
 
-The result is a single file, `target\release\district-tracker.exe`. It can be
-copied anywhere and needs nothing else installed.
+To update, close the tracker and replace the old file with the new one in the same
+folder. Your settings and history are kept. The app tells you when there is a new
+version; you can turn that off in Settings.
 
 ## Setup
 
@@ -129,7 +131,20 @@ can turn this off, or have the close button do the same.
 ## Your data
 
 Settings, the history and TLOPO's district list are in
-`%APPDATA%\District Tracker`. The app only goes online for TLOPO's district list.
+`%APPDATA%\District Tracker`. The app only goes online for TLOPO's
+district list and to ask GitHub, once a day, whether there is a new version. Both
+can be turned off.
+
+## Build it yourself
+
+Install [Rust](https://rustup.rs), then run this in the project folder:
+
+```powershell
+cargo build --release
+```
+
+The result is a single file, `target\release\district-tracker.exe`. It can be
+copied anywhere and needs nothing else installed.
 
 ## Code
 
@@ -138,6 +153,8 @@ Settings, the history and TLOPO's district list are in
 | `src/tracker.rs` | background thread that follows the logs and writes files |
 | `src/games.rs` | what differs per game, including log parsing |
 | `src/names.rs` | TLOPO district names from the API |
+| `src/updates.rs` | tells when there is a new version |
+| `src/web.rs` | small downloads for the two above |
 | `src/config.rs` | settings |
 | `src/history.rs` | saves past visits |
 | `src/clock.rs` | times and dates in the format set in Windows |
@@ -145,6 +162,9 @@ Settings, the history and TLOPO's district list are in
 | `src/tray.rs` | the icon by the clock |
 | `src/mouse.rs` | keeps mouse movement from redrawing the window too often |
 | `src/system.rs` | finding games, starting with Windows, single instance |
+
+To publish a version, change it in `Cargo.toml`, run `cargo build`, commit, and push a
+tag like `v1.2.3`. GitHub then builds the exe and puts it on the Releases page.
 
 Run the tests with `cargo test`. One reads real TLOPO logs and is skipped unless
 asked for:

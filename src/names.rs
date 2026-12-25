@@ -4,45 +4,21 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
-use std::time::Duration;
 use std::{fs, io};
 
 use serde::Deserialize;
-use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::games::district_id;
+use crate::web;
 
 pub const TLOPO_API: &str = "https://api.tlopo.com/shards/";
-const TIMEOUT: Duration = Duration::from_secs(10);
-const MAX_RESPONSE: u64 = 1024 * 1024;
 
 /// District id to name.
 pub type Names = BTreeMap<u32, String>;
 
 /// Downloads the current list. Blocks, so call it off the tracking thread.
 pub fn fetch() -> Result<Names, String> {
-    let tls = TlsConfig::builder()
-        .provider(TlsProvider::NativeTls)
-        .root_certs(RootCerts::PlatformVerifier)
-        .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .tls_config(tls)
-        .https_only(true)
-        .timeout_global(Some(TIMEOUT))
-        .user_agent("district-tracker")
-        .build()
-        .into();
-    let body = agent
-        .get(TLOPO_API)
-        .call()
-        .and_then(|mut r| {
-            r.body_mut()
-                .with_config()
-                .limit(MAX_RESPONSE)
-                .read_to_string()
-        })
-        .map_err(|e| e.to_string())?;
-    parse(&body)
+    parse(&web::get(TLOPO_API)?)
 }
 
 fn parse(json: &str) -> Result<Names, String> {

@@ -18,9 +18,10 @@ use crate::config::{
 use crate::games::{Game, WELCOME_VALLEY};
 use crate::mouse::limit_redraws;
 use crate::names::Names;
-use crate::system::{APP_NAME, MINIMIZED_ARG, set_start_with_windows};
+use crate::system::{APP_NAME, MINIMIZED_ARG, open_page, set_start_with_windows};
 use crate::tracker::{Snapshot, Tracker, Visit};
 use crate::tray::Tray;
+use crate::updates::{DOWNLOAD_PAGE, Updates, Version};
 
 const CARD_TEXT: Color32 = Color32::WHITE;
 /// Longer than a frame, too short to notice.
@@ -142,6 +143,9 @@ pub struct App {
     config: Config,
     config_path: PathBuf,
     tracker: Tracker,
+    updates: Updates,
+    /// The version the user doesn't want to hear about for now.
+    dismissed: Option<Version>,
     view: View,
     /// Shown in the Districts and Settings views.
     settings_game: Game,
@@ -185,7 +189,11 @@ impl App {
         let tracker = Tracker::start(config.clone(), Config::dir(), move || {
             repaint.request_repaint();
         });
+        let repaint = ctx.clone();
+        let updates = Updates::start(config.check_for_updates, move || repaint.request_repaint());
         Self {
+            updates,
+            dismissed: None,
             draft: Draft::new(&config),
             config,
             config_path,
@@ -204,6 +212,7 @@ impl App {
     fn save_and_apply(&mut self) {
         self.message = self.config.save(&self.config_path).err();
         self.tracker.set_config(self.config.clone());
+        self.updates.set_enabled(self.config.check_for_updates);
     }
 
     /// Applies a change made outside Settings, keeping any unsaved edits there.
@@ -439,6 +448,31 @@ impl App {
         district_name(self.config.game(game), game, &state.tlopo_names, id)
     }
 
+    fn update_notice(&mut self, ui: &mut Ui) {
+        let Some(version) = self.updates.newer() else {
+            return;
+        };
+        if !self.config.check_for_updates || self.dismissed == Some(version) {
+            return;
+        }
+        egui::Panel::top("update").show(ui, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                ui.strong(format!("Version {version} is available"));
+                let download = ui
+                    .button("Download")
+                    .on_hover_text("Close the tracker before replacing the old file with it");
+                if download.clicked() && !open_page(DOWNLOAD_PAGE) {
+                    self.message = Some(format!("Can't open {DOWNLOAD_PAGE}"));
+                }
+                if ui.button("Later").clicked() {
+                    self.dismissed = Some(version);
+                }
+            });
+            ui.add_space(6.0);
+        });
+    }
+
     fn general_view(&mut self, ui: &mut Ui, state: &Snapshot) {
         let config = &mut self.draft.config;
         ui.checkbox(&mut config.start_with_windows, "Start with Windows")
@@ -458,6 +492,8 @@ impl App {
             "Hide the district while tracking is paused",
         )
         .on_hover_text("If off, your stream keeps the last district until the game closes");
+        ui.checkbox(&mut config.check_for_updates, "Tell me about new versions")
+            .on_hover_text("Asks GitHub once a day");
 
         ui.add_space(12.0);
         ui.strong("Output mode");
@@ -511,6 +547,9 @@ impl App {
                 self.confirm_clear = true;
             }
         });
+
+        ui.add_space(12.0);
+        ui.weak(format!("{APP_NAME} {}", Version::current()));
     }
 
     fn settings_view(&mut self, ui: &mut Ui, state: &Snapshot) {
@@ -797,6 +836,7 @@ impl eframe::App for App {
             });
             ui.add_space(6.0);
         });
+        self.update_notice(ui);
         egui::Panel::bottom("status").show(ui, |ui| {
             ui.add_space(6.0);
             if self.view != View::Tracker {
